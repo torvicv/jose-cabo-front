@@ -1,158 +1,460 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, useTemplateRef, watch, nextTick, onMounted, onUnmounted } from 'vue';
+import heroImage from '../assets/hero.png';
 
-const toolkitActive = ref('traffic')
-const testimonialIndex = ref(0)
+const scaleImage = ref(false);
+const carouselDuration = ref(0);
+const baresSection = useTemplateRef('baresSection');
+const productosSection = useTemplateRef('productosSection');
+const observer = ref(null);
+const isScaling = ref(false);
+const observer2 = ref(null);
+const isScaling2 = ref(false);
+const ratio = ref(0);
+const ratio2 = ref(0);
+/** Delta vertical del scroll de ventana: positivo = bajando, negativo = subiendo */
+const scrollDeltaY = ref(0);
+const size = ref(1);
+let lastScrollY = 0;
 
-const toolkits = [
-  { id: 'traffic', name: 'Traffic & Market', desc: 'Analyze traffic on any website, track competitors, gain audience data', color: '#ff6b35' },
-  { id: 'seo', name: 'SEO', desc: 'Find keywords with AI, analyze backlinks, run audits and track rankings', color: '#5c6bc0' },
-  { id: 'local', name: 'Local', desc: 'Optimize Google Business Profile, get listed in directories, respond with AI', color: '#26a69a' },
-  { id: 'content', name: 'Content', desc: 'Create SEO-ready content with AI, get content ideas, score in real time', color: '#ab47bc' },
-  { id: 'ai', name: 'AI Visibility', desc: 'Analyze how LLMs feature your brand, track competitors\' AI visibility', color: '#7e57c2' },
-  { id: 'social', name: 'Social', desc: 'Create and schedule posts with AI, monitor mentions, find influencers', color: '#ef5350' },
-  { id: 'advertising', name: 'Advertising', desc: 'Launch AI-powered Google and Meta ads, optimize PPC, uncover competitors', color: '#ec407a' },
-  { id: 'pr', name: 'AI PR', desc: 'Find media trusted by LLMs, launch outreach campaigns, monitor presence', color: '#42a5f5' }
+function onWindowScroll() {
+  const y = window.scrollY;
+  scrollDeltaY.value = y - lastScrollY;
+  lastScrollY = y;
+
+  const background = document.querySelector('#bares-section');
+  const background2 = document.querySelector('#productos-section');
+  if (!background) return;
+  if (!background2) return;
+  console.log(ratio.value, y, scrollDeltaY.value, lastScrollY);
+  console.log(ratio2.value, y, scrollDeltaY.value, lastScrollY);
+  if (isScaling.value) {
+    setTimeout(() => {
+      if (scrollDeltaY.value > 0) {
+        size.value -= 0.005;
+        if (size.value < 0.9) {
+          size.value = 0.9;
+        }
+        background.style.transform = `scale(${size.value})`;
+      }
+    }, 100);
+  } 
+  
+  if (isScaling2.value) {
+    setTimeout(() => {
+      if (scrollDeltaY.value < 0) {
+        size.value += 0.005;
+        if (size.value > 1) {
+          size.value = 1;
+        }
+        background.style.transform = `scale(${size.value})`;
+      }
+      console.log(size.value);
+    }, 100);
+  } else if (isScaling.value && scrollDeltaY.value < 0) {
+    size.value = 1;
+    background2.style.transform = `scale(${size.value})`;
+  }
+}
+
+onMounted(() => {
+  lastScrollY = window.scrollY;
+
+  const image = document.querySelector('.scale-image');
+  image.style.transform = 'scale(1)';
+  setTimeout(() => {
+    image.classList.add('bg-size-[110%_110%]');
+    image.classList.remove('bg-size-[100%_100%]');
+    scaleImage.value = true;
+  }, 5000);
+
+  setInterval(() => {
+    carouselIndex.value++;
+  }, 5000);
+
+  setTimeout(() => {
+    carouselDuration.value++;
+  }, 15000);
+
+  nextTick(() => {
+    const el = baresSection.value;
+    const el2 = productosSection.value;
+    if (!el) return;
+
+    observer.value = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          // entry.isIntersecting === true cuando el elemento cruza el viewport
+          // entry.intersectionRatio, entry.boundingClientRect, etc.
+          if (entry.isIntersecting) {
+            isScaling.value = true;
+          } else {
+            isScaling.value = false;
+          }
+          ratio.value = entry.target.offsetTop;
+          console.log(entry);
+        });
+      },
+      {
+        root: null,
+        // Márgenes negativos arriba y abajo: la "zona válida" es solo la franja central del viewport.
+        // -45% arriba y -45% abajo ≈ solo el 10% central (más fino = más cerca del centro).
+        // Ajusta los porcentajes: -40%/-40% = franja del 20%, -49%/-49% ≈ línea central.
+        rootMargin: '-45% 0px -45% 0px',
+        threshold: 0,
+      }
+    );
+    
+    if (!el2) return;
+
+    observer2.value = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          // entry.isIntersecting === true cuando el elemento cruza el viewport
+          // entry.intersectionRatio, entry.boundingClientRect, etc.
+          if (entry.isIntersecting) {
+            isScaling2.value = true;
+          } else {
+            isScaling2.value = false;
+          }
+          ratio2.value = entry.target.offsetTop;
+          console.log(entry);
+        });
+      },
+      {
+        root: null,
+        // Márgenes negativos arriba y abajo: la "zona válida" es solo la franja central del viewport.
+        // -45% arriba y -45% abajo ≈ solo el 10% central (más fino = más cerca del centro).
+        // Ajusta los porcentajes: -40%/-40% = franja del 20%, -49%/-49% ≈ línea central.
+        rootMargin: '0% 0px 0% 0px',
+        threshold: 0,
+      }
+    );
+
+    observer.value.observe(el);
+    observer2.value.observe(el2);
+  });
+
+  window.addEventListener('scroll', onWindowScroll, { passive: true });
+});
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', onWindowScroll);
+  observer.value?.disconnect();
+  observer.value = null;
+});
+
+watch(scaleImage, (newVal) => {
+  if (newVal) {
+    const image = document.querySelector('.scale-image');
+    setTimeout(() => {
+      image.classList.add('bg-size-[100%_100%]');
+      image.classList.remove('bg-size-[110%_110%]');
+      scaleImage.value = false;
+    }, 5000);
+  } else {
+    const image = document.querySelector('.scale-image');
+    setTimeout(() => {
+      image.classList.add('bg-size-[110%_110%]');
+      image.classList.remove('bg-size-[100%_100%]');
+      scaleImage.value = true;
+    }, 5000);
+  }
+});
+
+const activityActive = ref('mayorista')
+const testimonialIndex = ref(0);
+
+const bares = [
+  {
+    id: 'bar1',
+    name: 'Bar 1',
+    desc: 'Bar 1 desc',
+    color: '#27633E',
+    image: heroImage
+  },
+  {
+    id: 'bar2',
+    name: 'Bar 2',
+    desc: 'Bar 2 desc',
+    color: '#235937',
+    image: heroImage
+  },
+  {
+    id: 'bar3',
+    name: 'Bar 3',
+    desc: 'Bar 3 desc',
+    color: '#2F4730',
+    image: heroImage
+  },
+  {
+    id: 'bar4',
+    name: 'Bar 4',
+    desc: 'Bar 4 desc',
+    color: '#2F4730',
+    image: heroImage
+  },
+  {
+    id: 'bar5',
+    name: 'Bar 5',
+    desc: 'Bar 5 desc',
+    color: '#2F4730',
+    image: heroImage
+  },
+  {
+    id: 'bar3',
+    name: 'Bar 6',
+    desc: 'Bar 6 desc',
+    color: '#2F4730',
+    image: heroImage
+  },
+  {
+    id: 'bar7',
+    name: 'Bar 7',
+    desc: 'Bar 7 desc',
+    color: '#2F4730',
+    image: heroImage
+  },
+  {
+    id: 'bar8',
+    name: 'Bar 8',
+    desc: 'Bar 8 desc',
+    color: '#2F4730',
+    image: heroImage
+  },
+  {
+    id: 'bar9',
+    name: 'Bar 9',
+    desc: 'Bar 9 desc',
+    color: '#2F4730',
+    image: heroImage
+  },
+  {
+    id: 'bar10',
+    name: 'Bar 10',
+    desc: 'Bar 10 desc',
+    color: '#2F4730',
+    image: heroImage
+  }
 ]
 
-const brands = ['Shopify', 'Decathlon', 'Procter & Gamble', 'Samsung', 'LaLiga', 'FedEx', 'Amazon', 'Quora', 'General Electric', 'Vodafone', 'Booking']
+const activities = [
+  {
+    id: 'mayorista',
+    name: 'Comercio al por mayor',
+    desc: 'Venta de carne y productos cárnicos al por mayor para profesionales del sector, distribuidores y canal HORECA.',
+    color: '#27633E'
+  },
+  {
+    id: 'minorista',
+    name: 'Comercio al por menor',
+    desc: 'Venta de carne y productos cárnicos en establecimientos especializados, con la calidad y el asesoramiento que nos caracterizan.',
+    color: '#235937'
+  },
+  {
+    id: 'procesado',
+    name: 'Procesado y conservación',
+    desc: 'Procesado, envasado y conservación de carne, garantizando la trazabilidad y las máximas condiciones de seguridad alimentaria.',
+    color: '#2F4730'
+  }
+];
 
-const stats = [
-  { value: '10M', label: 'marketing professionals have already used Semrush' },
-  { value: '35%', label: 'Fortune 500 companies use Semrush' },
-  { value: '21', label: 'international awards as best SEO software suite' }
-]
+const values = [
+  { value: 'Calidad', label: 'productos cárnicos seleccionados y controles rigurosos' },
+  { value: 'Trazabilidad', label: 'desde el origen hasta su mesa' },
+  { value: 'Experiencia', label: 'en el sector cárnico' }
+];
 
 const testimonials = [
-  { text: "I've been using Semrush for 7+ years and rely on it to help me move whatever site I'm working on to the top of Google.", author: 'Casey Camilleri Marx', role: 'Digital Marketing Director, Nlyte Software' },
-  { text: "What I appreciate most is that Semrush covers all areas of search with its tools, so I can have a 360-degree view of my projects.", author: 'Esther Giménez', role: 'Senior SEO & UX Consultant, Annalect' },
-  { text: "When it comes to pure value, Semrush wins. You get a fully-featured SEO software suite AND Google Ads software for the same monthly price.", author: 'Brian Dean', role: 'Founder, Backlinko' }
-]
+  { text: 'La calidad y el trato con Industrias Cárnicas José Cabo hacen que confiemos en ellos desde hace años.', author: 'Cliente mayorista', role: 'Distribución alimentaria' },
+  { text: 'En nuestro establecimiento solo trabajamos con proveedores que garantizan origen y frescura. José Cabo cumple con creces.', author: 'Cliente minorista', role: 'Carnicería especializada' }
+];
+
+// carousel
+const carouselIndex = ref(0);
+
+
 </script>
 
 <template>
-  <div class="w-full max-w-full bg-white text-[#1a1a2e] box-border font-sans">
+  <div class="bg-gradient-to-b via-10% from-[#e8f0ea] to-white  w-full max-w-full bg-white text-[#1a1a2e] box-border font-sans">
     <!-- Header -->
-    <header class="sticky top-0 z-[100] bg-white shadow-[0_1px_0_rgba(0,0,0,.08)]">
+    <header class="sticky top-0 z-[100]  bg-[#e8f0ea]">
       <div class="max-w-[1200px] mx-auto px-6 py-4 flex items-center justify-between">
-        <a href="#" class="text-2xl font-bold text-[#ff6b35] no-underline">Semrush</a>
+        <a href="#" class="text-2xl font-bold text-[#27633E] no-underline">José Cabo</a>
         <nav class="hidden md:flex gap-7">
-          <a href="#" class="text-[#1a1a2e] no-underline text-[0.95rem] hover:text-[#ff6b35]">Products</a>
-          <a href="#" class="text-[#1a1a2e] no-underline text-[0.95rem] hover:text-[#ff6b35]">Pricing</a>
-          <a href="#" class="text-[#1a1a2e] no-underline text-[0.95rem] hover:text-[#ff6b35]">Resources</a>
-          <a href="#" class="text-[#1a1a2e] no-underline text-[0.95rem] hover:text-[#ff6b35]">Company</a>
-          <a href="#" class="text-[#1a1a2e] no-underline text-[0.95rem] hover:text-[#ff6b35]">App Center</a>
-          <a href="#" class="text-[#1a1a2e] no-underline text-[0.95rem] hover:text-[#ff6b35]">Enterprise</a>
+          <a href="#" class="text-[#1a1a2e] no-underline text-[0.95rem] hover:text-[#27633E]">Inicio</a>
+          <a href="#actividad" class="text-[#1a1a2e] no-underline text-[0.95rem] hover:text-[#27633E]">Actividad</a>
+          <a href="#servicios" class="text-[#1a1a2e] no-underline text-[0.95rem] hover:text-[#27633E]">Servicios</a>
+          <a href="#contacto" class="text-[#1a1a2e] no-underline text-[0.95rem] hover:text-[#27633E]">Contacto</a>
         </nav>
         <div class="flex gap-3">
-          <a href="#" class="py-2 px-4 text-[#1a1a2e] no-underline font-medium">Log In</a>
-          <a href="#" class="py-2.5 px-5 bg-[#ff6b35] text-white no-underline rounded-md font-semibold hover:bg-[#e55a2b]">Sign Up</a>
+          <a href="#contacto" class="py-2.5 px-5 bg-[#27633E] text-white no-underline rounded-md font-semibold hover:bg-[#235937]">Contactar</a>
         </div>
       </div>
     </header>
 
     <!-- Hero -->
-    <section class="bg-gradient-to-br from-[#fff5f0] via-[#ffe8e0] to-white py-20 px-6 pb-24 text-center md:py-12 md:px-4 md:pb-16">
-      <div>
-        <h1 class="text-4xl md:text-5xl lg:text-6xl font-extrabold text-[#1a1a2e] mb-2">Semrush One</h1>
-        <p class="text-xl md:text-2xl lg:text-3xl text-[#333] mb-3">Win digital brand visibility</p>
-        <p class="text-[0.95rem] text-gray-500 mb-7">Google · Chat GPT · Perplexity · Gemini & more</p>
-        <a href="#" class="inline-block py-3.5 px-8 bg-[#ff6b35] text-white no-underline rounded-lg font-semibold transition-colors hover:bg-[#e55a2b]">Get insights</a>
+    <section class="py-20 px-6 pb-24 text-center md:py-12 md:px-4 md:pb-16">
+      <div class="py-20">
+        <h1 class="text-4xl md:text-5xl lg:text-6xl font-extrabold text-[#1a1a2e] mb-2">Industrias Cárnicas José Cabo</h1>
+        <p class="text-xl md:text-2xl lg:text-3xl text-[#333] mb-3">Carne y productos cárnicos de confianza</p>
+        <p class="text-[0.95rem] text-gray-500 mb-7">Comercio mayorista y minorista · Procesado, envasado y conservación</p>
+        <a href="#actividad" class="inline-block py-3.5 px-8 bg-[#27633E] text-white no-underline rounded-lg font-semibold transition-colors hover:bg-[#235937]">Conocer nuestra actividad</a>
+      </div>
+
+      <!-- video funcionamiento app en vez de imagen -->
+      <div class="bg-top-left bg-no-repeat bg-size-[100%_100%] scale-image bg-[url('https://cdn.pixabay.com/photo/2025/04/08/10/42/landscape-9521261_1280.jpg')] w-4/6 h-[500px] max-h-[500px] mx-auto overflow-hidden">
+        <!-- <img :src="'https://scontent.fsvq5-1.fna.fbcdn.net/v/t39.30808-6/493609194_2692811980917553_3786882476512984374_n.jpg?stp=c120.0.720.720a_dst-jpg_s206x206_tt6&_nc_cat=110&ccb=1-7&_nc_sid=492a5a&_nc_ohc=sXX1EcNj7DsQ7kNvwHzHZQJ&_nc_oc=AdlgE4ynlpsGhH8dAfjgxgKf7iYikb_lQeqlf9frWCaDoi0Q3zvtqIzMjVdQGa-WS5Y&_nc_zt=23&_nc_ht=scontent.fsvq5-1.fna&_nc_gid=iiN17j9rRWGiutrzFzHwTQ&_nc_ss=8&oh=00_AfxErg1dKcANwfUdJXCbnCYy6_-wxku0j2PJPKVcEd7LGQ&oe=69BB74D0'" alt="Hero" class="object-contain w-full scale-image"> -->
       </div>
     </section>
 
-    <!-- One solution -->
-    <section class="py-16 md:py-10 text-center bg-gray-50">
-      <div class="max-w-[1200px] mx-auto px-6">
-        <h2 class="text-2xl md:text-3xl lg:text-4xl font-bold text-center mb-8 text-[#1a1a2e]">One solution to win every search</h2>
-        <ul class="list-none p-0 mb-6 text-left max-w-[560px] mx-auto">
-          <li class="mb-3 text-gray-600 text-[1.05rem]">Uniting our leading traditional <strong>SEO tools</strong> with powerful <strong>AI search + GEO capabilities</strong></li>
-          <li class="mb-3 text-gray-600 text-[1.05rem]"><strong>Measure and grow</strong> everywhere you're discovered</li>
+    <!-- slider -->
+    <!--<section class="py-16 md:py-10 text-center">
+      <div class="relative min-h-[120px] overflow-hidden max-w-full mx-auto px-6 gap-10 flex justify-center items-center gap-20">
+        <ul id="slider" class="absolute flex items-center w-full gap-20">
+          <li v-for="bar in bares" :key="bar.id" class="carousel">
+            <div class="mb-0">
+              <img :src="bar.image" alt="Bar" class="w-24">
+            </div>
+            <div class="text-center text-sm">
+              {{ bar.name }}
+            </div>
+          </li>
         </ul>
-        <a href="#" class="inline-block py-3.5 px-8 bg-[#ff6b35] text-white no-underline rounded-lg font-semibold hover:bg-[#e55a2b]">Try for free</a>
+        <ul id="slider2" class="absolute left-[-100%] flex w-full items-center gap-20">
+          <li v-for="bar in bares" :key="bar.id" class="carousel">
+            <div class="mb-0">
+              <img :src="bar.image" alt="Bar" class="w-24">
+            </div>
+            <div class="text-center text-sm">
+              {{ bar.name }}
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>-->
+    <section class="py-16 md:py-10 text-center overflow-hidden">
+      <div  class="flex items-center min-h-[120px] mx-auto px-6 gap-10 flex justify-center items-center gap-20 relative max-w-[200vw] w-[200vw]">
+        <ul class="flex items-center max-w-[100vw] flex-wrap gap-10 w-full min-h-[120px] items-center">
+          <li v-for="(bar, i) in bares" :key="bar.id" class="absolute slide-carousel1 w-[60px]"
+          :style="{ '--left': `calc(${((i) * bares.length)}% + 100%)`, '--left-start': `100%`, '--left-end': `-${(bares.length - i) * 10}%` }"
+          >
+            <div class="mb-0">
+              <img :src="bar.image" alt="Bar" class="w-24">
+            </div>
+            <div class="text-center text-sm">
+              {{ bar.name }}
+            </div>
+          </li>
+        </ul>
+        <ul class="flex items-center max-w-[100vw] flex-wrap gap-10 w-full min-h-[120px] items-center">
+          <li v-for="(bar, i) in bares" :key="bar.id" class="absolute w-[60px]"
+          :style="{ '--left': `calc(${((i) * bares.length)}%)`, '--left-end': `calc(-${(bares.length - i) * 10}% - 100%)`, '--left-4': `calc(${((i) * bares.length)}% + 100%)`, '--left-4-end': `calc(-${(bares.length - i) * 10}% )`  }"
+          :class="{ 'slide-carousel3': carouselDuration == 0, 'slide-carousel4': carouselDuration >= 1 }"
+          >
+            <div class="mb-0">
+              <img :src="bar.image" alt="Bar" class="w-24">
+            </div>
+            <div class="text-center text-sm">
+              {{ bar.name }}
+            </div>
+          </li>
+        </ul>
+        <!--<ul id="slide-carousel2" class="absolute left-[100%] flex w-full items-center gap-20">
+          <li v-for="bar in bares" :key="bar.id" class="carousel w-[60px]">
+            <div class="mb-0">
+              <img :src="bar.image" alt="Bar" class="w-24">
+            </div>
+            <div class="text-center text-sm">
+              {{ bar.name }}
+            </div>
+          </li>
+        </ul>-->
+      </div>
+    </section>
+    <div class="flex flex-col gap-10 px-10">
+      <section id="bares-section" ref="baresSection" class="min-h-[500px] bg-red-500 sticky top-50">
+        <h2>
+          Nuestros bares
+        </h2>
+      </section>
+      <section id="productos-section" ref="productosSection" class="min-h-[500px] bg-blue-500 z-10">
+        <h2>
+          Nuestros productos
+        </h2>
+      </section>
+    </div>
+    <!-- Nuestra actividad -->
+    <section id="actividad" class="py-16 md:py-10 text-center">
+      <div class="max-w-[1200px] mx-auto px-6">
+        <h2 class="text-2xl md:text-3xl lg:text-4xl font-bold text-center mb-8 text-[#1a1a2e]">Nuestra actividad</h2>
+        <p class="text-gray-600 text-lg max-w-2xl mx-auto mb-8">
+          <strong>Industrias Cárnicas José Cabo, S.L.</strong> desarrolla su actividad en el sector cárnico con tres pilares fundamentales:
+        </p>
+        <ul class="list-none p-0 mb-8 text-left max-w-[560px] mx-auto">
+          <li class="mb-3 text-gray-600 text-[1.05rem]"><strong>Comercio al por mayor</strong> de carne y productos cárnicos</li>
+          <li class="mb-3 text-gray-600 text-[1.05rem]"><strong>Comercio al por menor</strong> de carne y productos cárnicos en establecimientos especializados</li>
+          <li class="mb-3 text-gray-600 text-[1.05rem]"><strong>Procesado, envasado y conservación</strong> de carne</li>
+        </ul>
+        <a href="#servicios" class="inline-block py-3.5 px-8 bg-[#27633E] text-white no-underline rounded-lg font-semibold hover:bg-[#235937]">Ver servicios</a>
       </div>
     </section>
 
-    <!-- Toolkits -->
-    <section class="py-16 md:py-10 bg-white">
+    <!-- Servicios / Áreas -->
+    <section id="servicios" class="py-16 md:py-10 ">
       <div class="max-w-[1200px] mx-auto px-6">
-        <h2 class="text-2xl md:text-3xl lg:text-4xl font-bold text-center mb-8 text-[#1a1a2e]">Toolkits to make your brand seen, trusted and unstoppable</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <h2 class="text-2xl md:text-3xl lg:text-4xl font-bold text-center mb-8 text-[#1a1a2e]">Áreas de actividad</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
           <article
-            v-for="tk in toolkits"
-            :key="tk.id"
+            v-for="act in activities"
+            :key="act.id"
             class="border-2 border-gray-200 rounded-xl overflow-hidden transition-all duration-200 hover:shadow-lg"
-            :class="{ 'shadow-lg': toolkitActive === tk.id }"
-            :style="toolkitActive === tk.id ? { borderColor: tk.color, boxShadow: '0 8px 24px rgba(0,0,0,.08)' } : {}"
-            @mouseenter="toolkitActive = tk.id"
+            :class="{ 'shadow-lg': activityActive === act.id }"
+            :style="activityActive === act.id ? { borderColor: act.color, boxShadow: '0 8px 24px rgba(0,0,0,.08)' } : {}"
+            @mouseenter="activityActive = act.id"
           >
             <div class="p-6 h-full">
-              <h3 class="text-lg mb-2" :style="{ color: tk.color }">{{ tk.name }}</h3>
-              <p class="text-sm text-gray-600 mb-4 leading-normal">{{ tk.desc }}</p>
-              <a href="#" class="font-semibold no-underline" :style="{ color: tk.color }">Try for free</a>
+              <h3 class="text-lg mb-2" :style="{ color: act.color }">{{ act.name }}</h3>
+              <p class="text-sm text-gray-600 mb-4 leading-normal">{{ act.desc }}</p>
+              <a href="#contacto" class="font-semibold no-underline" :style="{ color: act.color }">Solicitar información</a>
             </div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- Trusted by -->
-    <section class="py-16 md:py-10 bg-gray-100 text-center">
+    <!-- Valores -->
+    <section class="py-16 md:py-10 text-center">
       <div class="max-w-[1200px] mx-auto px-6">
-        <h2 class="text-2xl md:text-3xl font-bold text-center mb-8 text-[#1a1a2e]">Trusted by the world's leading brands</h2>
-        <div class="flex flex-wrap justify-center gap-x-10 gap-y-6 mb-4">
-          <span v-for="brand in brands" :key="brand" class="text-[0.95rem] font-semibold text-gray-600">{{ brand }}</span>
-        </div>
-        <p class="text-sm text-gray-500">Semrush Enterprise</p>
-      </div>
-    </section>
-
-    <!-- Enterprise -->
-    <section class="py-16 md:py-10 text-center bg-[#1a1a2e] text-white">
-      <div class="max-w-[1200px] mx-auto px-6">
-        <h2 class="text-2xl md:text-3xl font-bold text-center mb-8 text-white">The growth engine for Enterprises</h2>
-        <ul class="list-none p-0 mb-6 text-left max-w-[560px] mx-auto">
-          <li class="mb-3 text-gray-200">Automate SEO and content</li>
-          <li class="mb-3 text-gray-200">Forecast traffic, revenue, and ROI</li>
-          <li class="mb-3 text-gray-200">Optimize for AI search</li>
-        </ul>
-        <a href="#" class="inline-block py-3.5 px-8 bg-[#ff6b35] text-white no-underline rounded-lg font-semibold hover:bg-[#e55a2b]">Discover more</a>
-      </div>
-    </section>
-
-    <!-- Stats -->
-    <section class="py-16 md:py-10 bg-white">
-      <div class="max-w-[1200px] mx-auto px-6">
-        <h2 class="text-2xl md:text-3xl font-bold text-center mb-8 text-[#1a1a2e]">Your competitors' favorite marketing platform</h2>
+        <h2 class="text-2xl md:text-3xl font-bold text-center mb-8 text-[#1a1a2e]">Nuestros pilares</h2>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-8 text-center">
-          <div v-for="(stat, i) in stats" :key="i" class="p-6">
-            <span class="block text-4xl font-extrabold text-[#ff6b35] mb-2">{{ stat.value }}</span>
-            <span class="text-[0.95rem] text-gray-600">{{ stat.label }}</span>
+          <div v-for="(item, i) in values" :key="i" class="p-6">
+            <span class="block text-2xl md:text-3xl font-extrabold text-[#27633E] mb-2">{{ item.value }}</span>
+            <span class="text-[0.95rem] text-gray-600">{{ item.label }}</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- More data -->
-    <section class="py-16 md:py-10 bg-gray-50 text-center">
+    <!-- Compromiso -->
+    <section class="py-16 md:py-10 text-center bg-[#1a1a2e] text-white">
       <div class="max-w-[1200px] mx-auto px-6">
-        <h2 class="text-2xl md:text-3xl font-bold text-center mb-8 text-[#1a1a2e]">More data. Smarter insights</h2>
-        <div class="flex flex-wrap justify-center gap-8 gap-y-12 mb-5">
-          <div class="text-base text-gray-600"><span class="block text-3xl font-extrabold text-[#ff6b35]">27B</span> keywords</div>
-          <div class="text-base text-gray-600"><span class="block text-3xl font-extrabold text-[#ff6b35]">43T</span> backlinks</div>
-          <div class="text-base text-gray-600"><span class="block text-3xl font-extrabold text-[#ff6b35]">808M</span> domain profiles</div>
-          <div class="text-base text-gray-600"><span class="block text-3xl font-extrabold text-[#ff6b35]">142</span> geo databases</div>
-        </div>
-        <p class="text-gray-600 mb-4">Powered by one of the world's largest AI-driven marketing databases.</p>
-        <a href="#" class="text-[#ff6b35] font-semibold no-underline">Learn more</a>
+        <h2 class="text-2xl md:text-3xl font-bold text-center mb-8 text-white">Compromiso con el sector</h2>
+        <ul class="list-none p-0 mb-8 text-left max-w-[560px] mx-auto">
+          <li class="mb-3 text-gray-200">Procesado y conservación con las máximas garantías de seguridad alimentaria</li>
+          <li class="mb-3 text-gray-200">Atención tanto al canal mayorista como al comercio minorista especializado</li>
+          <li class="mb-3 text-gray-200">Trazabilidad y calidad en toda la cadena de valor</li>
+        </ul>
+        <a href="#contacto" class="inline-block py-3.5 px-8 bg-[#27633E] text-white no-underline rounded-lg font-semibold hover:bg-[#235937]">Contactar</a>
       </div>
     </section>
 
-    <!-- Testimonials -->
-    <section class="py-16 md:py-10 bg-white">
+    <!-- Testimonios -->
+    <section class="py-16 md:py-10">
       <div class="max-w-[1200px] mx-auto px-6">
-        <h2 class="text-2xl md:text-3xl font-bold text-center mb-8 text-[#1a1a2e]">Here's why marketers love Semrush</h2>
-        <div class="max-w-[720px] mx-auto p-10 bg-gray-100 rounded-2xl text-center">
+        <h2 class="text-2xl md:text-3xl font-bold text-center mb-8 text-[#1a1a2e]">Confían en nosotros</h2>
+        <div class="max-w-[720px] mx-auto p-10 rounded-2xl text-center">
           <p class="text-xl leading-relaxed text-gray-700 mb-5">"{{ testimonials[testimonialIndex].text }}"</p>
           <p class="font-bold text-[#1a1a2e] mb-1">{{ testimonials[testimonialIndex].author }}</p>
           <p class="text-sm text-gray-600 mb-6">{{ testimonials[testimonialIndex].role }}</p>
@@ -162,7 +464,7 @@ const testimonials = [
               :key="i"
               type="button"
               class="w-2.5 h-2.5 rounded-full border-0 cursor-pointer p-0 transition-transform"
-              :class="i === testimonialIndex ? 'bg-[#ff6b35] scale-125' : 'bg-gray-300'"
+              :class="i === testimonialIndex ? 'bg-[#27633E] scale-125' : 'bg-gray-300'"
               @click="testimonialIndex = i"
             />
           </div>
@@ -170,32 +472,146 @@ const testimonials = [
       </div>
     </section>
 
-    <!-- CTA -->
-    <section class="py-16 md:py-10 text-center bg-gradient-to-br from-[#ff6b35] to-[#e55a2b] text-white">
+    <!-- CTA Contacto -->
+    <section id="contacto" class="py-16 md:py-10 text-center bg-gradient-to-br from-[#27633E] to-[#235937] text-white">
       <div class="max-w-[1200px] mx-auto px-6">
-        <h2 class="text-2xl md:text-3xl font-bold text-center mb-8 text-white">Get started with Semrush today</h2>
-        <p class="mb-6 text-lg opacity-95">Try Semrush toolkits for 7 days. Cancel anytime.</p>
-        <a href="#" class="inline-block py-4 px-10 bg-white text-[#ff6b35] no-underline rounded-lg font-semibold text-lg hover:bg-gray-100">Start your free trial</a>
+        <h2 class="text-2xl md:text-3xl font-bold text-center mb-8 text-white">Contacte con nosotros</h2>
+        <p class="mb-6 text-lg opacity-95">¿Necesita carne y productos cárnicos para su negocio? Consúltenos sin compromiso.</p>
+        <a href="mailto:contacto@carnesjosecabo.es" class="inline-block py-4 px-10 bg-white text-[#27633E] no-underline rounded-lg font-semibold text-lg hover:bg-gray-100">Solicitar información</a>
       </div>
     </section>
 
     <!-- Footer -->
-    <footer class="bg-[#1a1a2e] text-gray-400 py-12 px-6 pb-8 text-center">
+    <footer class="bg-[#1a1a2e] text-gray-400 py-12 px-6 pb-8">
       <div class="max-w-[1200px] mx-auto">
-        <p class="text-sm mb-6">USA, 800 Boylston Street, Suite 2475, Boston, MA 02199</p>
-        <div class="flex flex-wrap justify-center gap-6 mb-6">
-          <a href="#" class="text-gray-400 no-underline text-sm hover:text-white">Features</a>
-          <a href="#" class="text-gray-400 no-underline text-sm hover:text-white">Pricing</a>
-          <a href="#" class="text-gray-400 no-underline text-sm hover:text-white">Free Trial</a>
-          <a href="#" class="text-gray-400 no-underline text-sm hover:text-white">Compare Semrush</a>
-          <a href="#" class="text-gray-400 no-underline text-sm hover:text-white">Success Stories</a>
-          <a href="#" class="text-gray-400 no-underline text-sm hover:text-white">Blog</a>
-          <a href="#" class="text-gray-400 no-underline text-sm hover:text-white">Help Center</a>
-          <a href="#" class="text-gray-400 no-underline text-sm hover:text-white">Academy</a>
-          <a href="#" class="text-gray-400 no-underline text-sm hover:text-white">Contact Us</a>
+        <p class="text-sm font-semibold text-white mb-2 text-center">Industrias Cárnicas José Cabo, S.L.</p>
+        <p class="text-sm mb-6 text-center">Comercio al por mayor y menor de carne y productos cárnicos · Procesado, envasado y conservación de carne</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 text-center md:text-left">
+          <div>
+            <p class="text-white font-medium text-sm mb-2">Dirección</p>
+            <p class="text-sm">C/ Vía Salaria, 24</p>
+            <p class="text-sm">P.I. Fuentequintillo</p>
+            <p class="text-sm">41700 Dos Hermanas</p>
+          </div>
+          <div>
+            <p class="text-white font-medium text-sm mb-2">Contacto</p>
+            <p class="text-sm"><a href="tel:+34955690933" class="text-gray-400 no-underline hover:text-white">955 690 933</a></p>
+            <p class="text-sm"><a href="mailto:contacto@carnesjosecabo.es" class="text-gray-400 no-underline hover:text-white">contacto@carnesjosecabo.es</a></p>
+          </div>
+          <div>
+            <p class="text-white font-medium text-sm mb-2">Web</p>
+            <p class="text-sm"><a href="http://www.carnesjosecabo.es/" target="_blank" rel="noopener noreferrer" class="text-gray-400 no-underline hover:text-white">www.carnesjosecabo.es</a></p>
+          </div>
+          <div class="flex flex-col justify-start items-center md:items-start">
+            <p class="text-white font-medium text-sm mb-2">Enlaces</p>
+            <div class="flex flex-wrap justify-center md:justify-start gap-4">
+              <a href="#actividad" class="text-gray-400 no-underline text-sm hover:text-white">Actividad</a>
+              <a href="#servicios" class="text-gray-400 no-underline text-sm hover:text-white">Servicios</a>
+              <a href="#contacto" class="text-gray-400 no-underline text-sm hover:text-white">Contacto</a>
+            </div>
+          </div>
         </div>
-        <p class="text-xs m-0 opacity-80">© 2008 - 2026 Semrush. All rights reserved.</p>
+        <p class="text-xs m-0 opacity-80 text-center">© Industrias Cárnicas José Cabo, S.L. Todos los derechos reservados.</p>
       </div>
     </footer>
   </div>
 </template>
+
+
+<style scoped>
+.scale-image {
+  transition: background-size 0.8s ease-in-out;
+}
+
+@keyframes carousel1 {
+  0% {
+    left: 110%;
+  }
+  100% {
+    left: -100%;
+  }
+}
+
+@keyframes carousel2 {
+  0% {
+    left: 110%;
+  }
+  100% {
+    left: -100%;
+  }
+}
+
+@keyframes slide-carousel {
+  0% {
+    transform: translateX(50%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes slide-carousel1 {
+  0% {
+    left: var(--left);
+  }
+  100% {
+    left: var(--left-end);
+  }
+}
+
+@keyframes slide-carousel4 {
+  0% {
+    left: var(--left-4);
+  }
+  100% {
+    left: var(--left-4-end);
+  }
+}
+
+@keyframes slide-carousel3 {
+  0% {
+    left: var(--left);
+  }
+  100% {
+    left: var(--left-end);
+  }
+}
+
+@keyframes slide-carousel2 {
+  0% {
+    transform: translateX(50%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+#slider {
+  animation: carousel1 24s linear infinite;
+}
+
+#slider2 {
+  animation: carousel2 24s linear infinite;
+}
+
+#slide-carousel {
+  animation: slide-carousel 24s linear infinite;
+}
+
+.slide-carousel1 {
+  animation: slide-carousel1 30s linear infinite;
+}
+
+.slide-carousel3 {
+  animation: slide-carousel3 30s linear infinite;
+}
+
+.slide-carousel4 {
+  animation: slide-carousel4 30s linear infinite;
+}
+
+#slide-carousel2 {
+  animation: slide-carousel2 24s linear infinite;
+}
+
+</style>
