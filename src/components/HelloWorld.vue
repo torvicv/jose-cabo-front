@@ -1,11 +1,15 @@
 <script setup>
-import { ref, useTemplateRef, watch, nextTick, onMounted, onUnmounted } from 'vue';
+import { ref, computed, useTemplateRef, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import heroImage from '../assets/hero.png';
+import fondoSuave from '../assets/fondo_suave.png';
 
 const scaleImage = ref(false);
 const carouselDuration = ref(0);
 const baresSection = useTemplateRef('baresSection');
 const productosSection = useTemplateRef('productosSection');
+const actividadViewportRef = ref(null);
+const actividadTrackRef = ref(null);
+const actividadResizeObs = ref(null);
 const observer = ref(null);
 const isScaling = ref(false);
 const observer2 = ref(null);
@@ -55,7 +59,16 @@ function onWindowScroll() {
     size.value = 1;
     background2.style.transform = `scale(${size.value})`;
   }
+
+  document.body.style.setProperty('--srf-header-blend-percent', `${y / 100 * 2}%`);
 }
+
+// Referencia para el scroll de los elementos
+const clientesRef = useTemplateRef('clientesRef');
+const productosRef = useTemplateRef('productosRef');
+const experienciaRef = useTemplateRef('experienciaRef');
+const calidadRef = useTemplateRef('calidadRef');
+const confianzaRef = useTemplateRef('confianzaRef');
 
 onMounted(() => {
   lastScrollY = window.scrollY;
@@ -76,10 +89,43 @@ onMounted(() => {
     carouselDuration.value++;
   }, 15000);
 
+
+
   nextTick(() => {
     const el = baresSection.value;
     const el2 = productosSection.value;
     if (!el) return;
+
+    const observer3 = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          console.log(entry.isIntersecting);
+          if (entry.isIntersecting) {
+            entry.target.classList.remove('grayscale');
+            entry.target.classList.remove('scale-100');
+            entry.target.classList.add('scale-125');
+          } else {
+            entry.target.classList.add('grayscale');
+            entry.target.classList.remove('scale-125');
+            entry.target.classList.add('scale-100');
+          }
+        });
+      },
+      {
+        root: null,
+        // Márgenes negativos arriba y abajo: la "zona válida" es solo la franja central del viewport.
+        // -45% arriba y -45% abajo ≈ solo el 10% central (más fino = más cerca del centro).
+        // Ajusta los porcentajes: -40%/-40% = franja del 20%, -49%/-49% ≈ línea central.
+        rootMargin: '-40% 0px -60% 0px',
+        threshold: 0,
+      }
+    );
+
+    observer3.observe(clientesRef.value);
+    observer3.observe(productosRef.value);
+    observer3.observe(experienciaRef.value);
+    observer3.observe(calidadRef.value);
+    observer3.observe(confianzaRef.value);
 
     observer.value = new IntersectionObserver(
       (entries) => {
@@ -142,6 +188,8 @@ onUnmounted(() => {
   window.removeEventListener('scroll', onWindowScroll);
   observer.value?.disconnect();
   observer.value = null;
+  actividadResizeObs.value?.disconnect();
+  actividadResizeObs.value = null;
 });
 
 watch(scaleImage, (newVal) => {
@@ -164,6 +212,149 @@ watch(scaleImage, (newVal) => {
 
 const activityActive = ref('mayorista')
 const testimonialIndex = ref(0);
+
+const ACTIVIDAD_SLIDER_VISIBLE = 3;
+const actividadGapPx = 16;
+/** padding horizontal del ul (p-4 = 16px × 2) */
+const ACTIVIDAD_UL_PAD_X = 32;
+
+const actividadSlides = [
+  { label: 'Comercio al por mayor', text: 'de carne y productos cárnicos para profesionales y distribución.' },
+  { label: 'Comercio al por menor', text: 'de carne y productos cárnicos en establecimientos especializados.' },
+  { label: 'Procesado, envasado y conservación', text: 'de carne con máximas garantías de seguridad alimentaria.' },
+  { label: 'Canal HORECA', text: 'suministro fiable al sector hostelero y restauración.' },
+  { label: 'Trazabilidad y calidad', text: 'controles rigurosos y transparencia en toda la cadena de valor.' },
+];
+
+const actividadFirstIndex = ref(0);
+const actividadSlideWidthPx = ref(0);
+const actividadViewportWidthPx = ref(0);
+/** Traslates negativos por índice, medidos en DOM (alinean con scrollWidth real) */
+const actividadSnapTranslatePx = ref([]);
+/** Mayor índice inicial alcanzable sin pasar el final de la pista */
+const actividadMaxFirstIndexResolved = ref(0);
+/** null = ningún slide expandido; número = índice expandido (2 columnas de ancho) */
+const actividadExtendedIndex = ref(null);
+const actividadDragOffset = ref(0);
+const actividadDragging = ref(false);
+let actividadPointerStartX = 0;
+
+function actividadRefreshSnaps() {
+  nextTick(() => {
+    requestAnimationFrame(() => {
+      const ul = actividadTrackRef.value;
+      const vp = actividadViewportRef.value;
+      if (!ul || !vp) return;
+      const vpW = vp.clientWidth;
+      const maxScroll = Math.max(0, ul.scrollWidth - vpW);
+      const lis = [...ul.querySelectorAll('li')];
+      if (lis.length === 0) return;
+      if (maxScroll <= 0.5) {
+        actividadSnapTranslatePx.value = lis.map(() => 0);
+        actividadMaxFirstIndexResolved.value = 0;
+        return;
+      }
+      const snaps = lis.map((li) => {
+        const left = li.offsetLeft;
+        return -Math.min(left, maxScroll);
+      });
+      actividadSnapTranslatePx.value = snaps;
+      actividadMaxFirstIndexResolved.value = lis.length - 1;
+    });
+  });
+}
+
+function actividadLayoutMetrics() {
+  const el = actividadViewportRef.value;
+  if (!el) return;
+  const w = el.getBoundingClientRect().width;
+  if (w <= 0) return;
+  actividadViewportWidthPx.value = w;
+  const inner = w - ACTIVIDAD_UL_PAD_X;
+  actividadSlideWidthPx.value =
+    (inner - (ACTIVIDAD_SLIDER_VISIBLE - 1) * actividadGapPx) / ACTIVIDAD_SLIDER_VISIBLE;
+  actividadRefreshSnaps();
+}
+
+function actividadSlideWidthAt(i, base, extIdx) {
+  if (base <= 0) return 0;
+  return i === extIdx ? 2 * base + actividadGapPx : base;
+}
+
+function actividadSlideStartOffset(k, base, extIdx) {
+  const n = actividadSlides.length;
+  if (k <= 0 || base <= 0) return 0;
+  let x = 0;
+  for (let i = 0; i < k; i++) {
+    x += actividadSlideWidthAt(i, base, extIdx);
+    if (i < n - 1) x += actividadGapPx;
+  }
+  return x;
+}
+
+const actividadTranslateXPx = computed(() => {
+  const k = actividadFirstIndex.value;
+  const snaps = actividadSnapTranslatePx.value;
+  if (snaps.length > k) {
+    return snaps[k] + actividadDragOffset.value;
+  }
+  const base = actividadSlideWidthPx.value;
+  const ext = actividadExtendedIndex.value;
+  if (base <= 0) return actividadDragOffset.value;
+  return -actividadSlideStartOffset(k, base, ext) + actividadDragOffset.value;
+});
+
+watch(actividadMaxFirstIndexResolved, (m) => {
+  if (actividadFirstIndex.value > m) actividadFirstIndex.value = m;
+});
+
+function actividadSlidePrev() {
+  actividadFirstIndex.value = Math.max(0, actividadFirstIndex.value - 1);
+}
+function actividadSlideNext() {
+  actividadFirstIndex.value = Math.min(
+    actividadMaxFirstIndexResolved.value,
+    actividadFirstIndex.value + 1
+  );
+}
+function onActividadPointerDown(e) {
+  if (e.button !== undefined && e.button !== 0) return;
+  const t = e.target;
+  if (t instanceof Element && t.closest('button, a, input, textarea, select, label')) return;
+  actividadDragging.value = true;
+  actividadPointerStartX = e.clientX;
+  e.currentTarget.setPointerCapture(e.pointerId);
+}
+function onActividadPointerMove(e) {
+  if (!actividadDragging.value) return;
+  actividadDragOffset.value = e.clientX - actividadPointerStartX;
+}
+function onActividadPointerUp(e) {
+  if (!actividadDragging.value) return;
+  const threshold = 48;
+  if (actividadDragOffset.value > threshold) actividadSlidePrev();
+  else if (actividadDragOffset.value < -threshold) actividadSlideNext();
+  actividadDragOffset.value = 0;
+  actividadDragging.value = false;
+  try {
+    e.currentTarget.releasePointerCapture(e.pointerId);
+  } catch {
+    /* ignore */
+  }
+}
+
+watch(
+  actividadViewportRef,
+  (vp) => {
+    actividadResizeObs.value?.disconnect();
+    actividadResizeObs.value = null;
+    if (!vp) return;
+    actividadLayoutMetrics();
+    actividadResizeObs.value = new ResizeObserver(() => actividadLayoutMetrics());
+    actividadResizeObs.value.observe(vp);
+  },
+  { flush: 'post' }
+);
 
 const bares = [
   {
@@ -273,13 +464,33 @@ const testimonials = [
 // carousel
 const carouselIndex = ref(0);
 
+function extendedSlides(i) {
+  actividadExtendedIndex.value = i;
+  nextTick(() => actividadLayoutMetrics());
+}
+
+function collapsedSlides() {
+  actividadExtendedIndex.value = null;
+  nextTick(() => actividadLayoutMetrics());
+}
+
+function actividadLiStyle(i) {
+  const base = actividadSlideWidthPx.value;
+  const ext = actividadExtendedIndex.value;
+  const bg = { backgroundImage: `url(${fondoSuave})` };
+  if (base <= 0) {
+    return { ...bg, flex: '0 0 calc((100% - 2rem) / 3)' };
+  }
+  const w = actividadSlideWidthAt(i, base, ext);
+  return { ...bg, width: `${w}px`, flexBasis: `${w}px` };
+}
 
 </script>
 
 <template>
-  <div class="bg-gradient-to-b via-10% from-[#e8f0ea] to-white  w-full max-w-full bg-white text-[#1a1a2e] box-border font-sans">
+  <div class="max-h-full bg-gradient-to-b via-10% from-[#e8f0ea] to-white  w-full max-w-full bg-white text-[#1a1a2e] box-border font-sans">
     <!-- Header -->
-    <header class="sticky top-0 z-[100]  bg-[#e8f0ea]">
+    <header class="sticky top-0 z-[100] menu-background">
       <div class="max-w-[1200px] mx-auto px-6 py-4 flex items-center justify-between">
         <a href="#" class="text-2xl font-bold text-[#27633E] no-underline">José Cabo</a>
         <nav class="hidden md:flex gap-7">
@@ -308,32 +519,6 @@ const carouselIndex = ref(0);
         <!-- <img :src="'https://scontent.fsvq5-1.fna.fbcdn.net/v/t39.30808-6/493609194_2692811980917553_3786882476512984374_n.jpg?stp=c120.0.720.720a_dst-jpg_s206x206_tt6&_nc_cat=110&ccb=1-7&_nc_sid=492a5a&_nc_ohc=sXX1EcNj7DsQ7kNvwHzHZQJ&_nc_oc=AdlgE4ynlpsGhH8dAfjgxgKf7iYikb_lQeqlf9frWCaDoi0Q3zvtqIzMjVdQGa-WS5Y&_nc_zt=23&_nc_ht=scontent.fsvq5-1.fna&_nc_gid=iiN17j9rRWGiutrzFzHwTQ&_nc_ss=8&oh=00_AfxErg1dKcANwfUdJXCbnCYy6_-wxku0j2PJPKVcEd7LGQ&oe=69BB74D0'" alt="Hero" class="object-contain w-full scale-image"> -->
       </div>
     </section>
-
-    <!-- slider -->
-    <!--<section class="py-16 md:py-10 text-center">
-      <div class="relative min-h-[120px] overflow-hidden max-w-full mx-auto px-6 gap-10 flex justify-center items-center gap-20">
-        <ul id="slider" class="absolute flex items-center w-full gap-20">
-          <li v-for="bar in bares" :key="bar.id" class="carousel">
-            <div class="mb-0">
-              <img :src="bar.image" alt="Bar" class="w-24">
-            </div>
-            <div class="text-center text-sm">
-              {{ bar.name }}
-            </div>
-          </li>
-        </ul>
-        <ul id="slider2" class="absolute left-[-100%] flex w-full items-center gap-20">
-          <li v-for="bar in bares" :key="bar.id" class="carousel">
-            <div class="mb-0">
-              <img :src="bar.image" alt="Bar" class="w-24">
-            </div>
-            <div class="text-center text-sm">
-              {{ bar.name }}
-            </div>
-          </li>
-        </ul>
-      </div>
-    </section>-->
     <section class="py-16 md:py-10 text-center overflow-hidden">
       <div  class="flex items-center min-h-[120px] mx-auto px-6 gap-10 flex justify-center items-center gap-20 relative max-w-[200vw] w-[200vw]">
         <ul class="flex items-center max-w-[100vw] flex-wrap gap-10 w-full min-h-[120px] items-center">
@@ -361,16 +546,6 @@ const carouselIndex = ref(0);
             </div>
           </li>
         </ul>
-        <!--<ul id="slide-carousel2" class="absolute left-[100%] flex w-full items-center gap-20">
-          <li v-for="bar in bares" :key="bar.id" class="carousel w-[60px]">
-            <div class="mb-0">
-              <img :src="bar.image" alt="Bar" class="w-24">
-            </div>
-            <div class="text-center text-sm">
-              {{ bar.name }}
-            </div>
-          </li>
-        </ul>-->
       </div>
     </section>
     <div class="flex flex-col gap-10 px-10">
@@ -385,19 +560,174 @@ const carouselIndex = ref(0);
         </h2>
       </section>
     </div>
+
     <!-- Nuestra actividad -->
     <section id="actividad" class="py-16 md:py-10 text-center">
-      <div class="max-w-[1200px] mx-auto px-6">
-        <h2 class="text-2xl md:text-3xl lg:text-4xl font-bold text-center mb-8 text-[#1a1a2e]">Nuestra actividad</h2>
-        <p class="text-gray-600 text-lg max-w-2xl mx-auto mb-8">
-          <strong>Industrias Cárnicas José Cabo, S.L.</strong> desarrolla su actividad en el sector cárnico con tres pilares fundamentales:
-        </p>
-        <ul class="list-none p-0 mb-8 text-left max-w-[560px] mx-auto">
-          <li class="mb-3 text-gray-600 text-[1.05rem]"><strong>Comercio al por mayor</strong> de carne y productos cárnicos</li>
-          <li class="mb-3 text-gray-600 text-[1.05rem]"><strong>Comercio al por menor</strong> de carne y productos cárnicos en establecimientos especializados</li>
-          <li class="mb-3 text-gray-600 text-[1.05rem]"><strong>Procesado, envasado y conservación</strong> de carne</li>
-        </ul>
+      <div
+        class="w-full mx-auto transition-[max-width,padding] duration-300 ease-out"
+        :class="
+          actividadExtendedIndex !== null
+            ? 'max-w-full px-3 sm:px-6'
+            : 'max-w-full px-10'
+        "
+      >
+        <div class="mb-6">
+          <div class="flex justify-end gap-2">
+            <button
+              type="button"
+              class="flex h-9 w-9 items-center justify-center rounded-md border border-gray-200 bg-white text-[#1a1a2e] shadow-sm hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label="Anterior"
+              :disabled="actividadFirstIndex <= 0"
+              @click="actividadSlidePrev"
+            >
+              <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M15 6l-6 6 6 6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="flex h-9 w-9 items-center justify-center rounded-md border border-gray-200 bg-white text-[#1a1a2e] shadow-sm hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label="Siguiente"
+              :disabled="actividadFirstIndex >= actividadMaxFirstIndexResolved"
+              @click="actividadSlideNext"
+            >
+              <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div
+          role="region"
+          aria-roledescription="carrusel"
+          aria-label="Pilares de actividad"
+          class="mb-8 text-left"
+        >
+          <div
+            ref="actividadViewportRef"
+            class="overflow-hidden rounded-lg border border-gray-100 bg-white/60"
+          >
+            <ul
+              ref="actividadTrackRef"
+              class="list-none m-0 flex gap-4 p-4 select-none cursor-grab active:cursor-grabbing [touch-action:none]"
+              :class="actividadDragging ? '' : 'transition-transform duration-300 ease-out'"
+              :style="{ transform: `translate3d(${actividadTranslateXPx}px,0,0)` }"
+              @pointerdown="onActividadPointerDown"
+              @pointermove="onActividadPointerMove"
+              @pointerup="onActividadPointerUp"
+              @pointercancel="onActividadPointerUp"
+            >
+              <li
+                v-for="(slide, i) in actividadSlides"
+                :key="i"
+                :id="`actividad-slide-${i}`"
+                class="slide-item relative min-h-[450px] bg-cover bg-center bg-no-repeat shrink-0 rounded-md border border-gray-100/80 bg-white/80 text-gray-600 text-sm sm:text-[1.05rem] leading-snug box-border flex justify-center items-center flex-col p-8"
+                :class="{ 'ring-2 ring-[#27633E]/25': actividadExtendedIndex === i }"
+                :style="actividadLiStyle(i)"
+              >
+                <button
+                  v-show="actividadExtendedIndex !== i"
+                  type="button"
+                  class="absolute z-20 top-4 right-4 rounded-full border border-gray-700 text-gray-700 transition-all duration-300 p-4 cursor-pointer"
+                  @click.stop="extendedSlides(i)"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus-icon lucide-plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                </button>
+                <button
+                  v-show="actividadExtendedIndex === i"
+                  type="button"
+                  class="absolute z-20 top-4 right-4 rounded-full border border-gray-700 text-gray-700 transition-all duration-300 p-4 cursor-pointer"
+                  @click.stop="collapsedSlides()"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x-icon lucide-x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+                <strong class="text-[#1a1a2e]">{{ slide.label }}</strong>
+                <span class="block mt-2 text-center">{{ slide.text }}</span>
+              </li>
+            </ul>
+          </div>
+        </div>
         <a href="#servicios" class="inline-block py-3.5 px-8 bg-[#27633E] text-white no-underline rounded-lg font-semibold hover:bg-[#235937]">Ver servicios</a>
+      </div>
+    </section>
+
+    <!-- Estadísticas y hechos relevantes -->
+    <section class="py-16 md:py-10 text-center">
+      <div class="max-w-full grid grid-cols-1 md:grid-cols-3 gap-6 mx-auto px-6">
+        <h2 class="col-span-1 md:col-span-3 text-2xl md:text-3xl font-bold text-center mb-8 text-[#1a1a2e]">Estadísticas y hechos relevantes</h2>
+        <div class="col-span-1 md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-14">
+          <!-- clientes -->
+          <div ref="clientesRef" class="flex items-center h-44 grayscale origin-top-left justify-start">
+            <div class="flex items-center justify-start h-full h-[stretch]">
+              <div :style="{ backgroundImage: `url(${fondoSuave})` }" class="min-h-full bg-cover bg-center bg-no-repeat h-full w-auto flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="block  w-30 h-30 shrink-0"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+              </div>
+              <div class="flex flex-col justify-center items-center text-[90px] p-8 h-full font-[500] bg-[#27633E] text-white leading-none">
+                30B
+                <span class="text-sm font-normal">Clientes</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-2xl font-semibold">
+            Los mejores clientes
+          </div>
+          <div ref="productosRef" class="flex items-center h-44 grayscale justify-start origin-top-left">
+            <div class="flex items-center justify-start h-full h-[stretch]">
+              <div :style="{ backgroundImage: `url(${fondoSuave})` }" class="min-h-full bg-cover bg-center bg-no-repeat h-full w-auto flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="block  w-30 h-30 shrink-0"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+              </div>
+              <div class="flex flex-col justify-center items-center text-[90px] p-8 h-full font-[500] bg-[#27633E] text-white leading-none">
+                200
+                <span class="text-sm font-normal">Productos</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-2xl font-semibold">
+            Los mejores productos
+          </div>
+          <div ref="experienciaRef" class="flex items-center h-44 grayscale justify-start origin-top-left">
+            <div class="flex items-center justify-start h-[stretch]">
+              <div :style="{ backgroundImage: `url(${fondoSuave})` }" class="min-h-full bg-cover bg-center bg-no-repeat h-full w-auto flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="block  w-30 h-30 shrink-0"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+              </div>
+              <div class="flex flex-col justify-center items-center text-[90px] p-8 h-full font-[500] bg-[#27633E] text-white leading-none">
+                40
+                <span class="text-sm font-normal">Años de experiencia</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-2xl font-semibold">
+            Los mejores años de experiencia
+          </div>
+          <div ref="calidadRef" class="flex items-center h-44 grayscale justify-start origin-top-left">
+            <div class="flex items-center justify-start h-full h-[stretch]">
+              <div :style="{ backgroundImage: `url(${fondoSuave})` }" class="min-h-full bg-cover bg-center bg-no-repeat h-full w-auto flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="block  w-30 h-30 shrink-0"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+              </div>
+              <div class="flex flex-col justify-center items-center text-[90px] p-8 h-full font-[500] bg-[#27633E] text-white leading-none">
+                100%
+                <span class="text-sm font-normal">Calidad</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-2xl font-semibold">
+            Los mejores controles de calidad
+          </div>
+          <div ref="confianzaRef" class="flex items-center h-44 grayscale justify-start origin-top-left">
+            <div class="flex items-center justify-start h-full h-[stretch]">
+              <div :style="{ backgroundImage: `url(${fondoSuave})` }" class="min-h-full bg-cover bg-center bg-no-repeat h-full w-auto flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="block  w-30 h-30 shrink-0"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+              </div>
+              <div class="flex flex-col justify-center items-center text-[90px] p-8 h-full font-[500] bg-[#27633E] text-white leading-none">
+                100%
+                <span class="text-sm font-normal">Confianza</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-2xl font-semibold">
+            Los mejores controles de confianza
+          </div>
+        </div>
       </div>
     </section>
 
@@ -482,8 +812,8 @@ const carouselIndex = ref(0);
     </section>
 
     <!-- Footer -->
-    <footer class="bg-[#1a1a2e] text-gray-400 py-12 px-6 pb-8">
-      <div class="max-w-[1200px] mx-auto">
+    <footer class="text-gray-400">
+      <div class="bg-black min-h-[600px] relative z-10">
         <p class="text-sm font-semibold text-white mb-2 text-center">Industrias Cárnicas José Cabo, S.L.</p>
         <p class="text-sm mb-6 text-center">Comercio al por mayor y menor de carne y productos cárnicos · Procesado, envasado y conservación de carne</p>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 text-center md:text-left">
@@ -512,6 +842,11 @@ const carouselIndex = ref(0);
           </div>
         </div>
         <p class="text-xs m-0 opacity-80 text-center">© Industrias Cárnicas José Cabo, S.L. Todos los derechos reservados.</p>
+      </div>
+      <div :style="{ backgroundImage: `url(${fondoSuave})` }" class="bg-cover bg-center bg-no-repeat sticky z-0 h-[600px] bottom-0 left-0 right-0 flex items-end">
+        <div class="text-[320px] absolute bottom-0 right-0 h-4/5">
+          Victor
+        </div>
       </div>
     </footer>
   </div>
@@ -612,6 +947,11 @@ const carouselIndex = ref(0);
 
 #slide-carousel2 {
   animation: slide-carousel2 24s linear infinite;
+}
+
+.menu-background {
+  background-color: color-mix(in oklab, #e8f0ea 100%, #ffffff 0%);
+  background-color: color-mix(in oklab, #e8f0ea calc(100% - var(--srf-header-blend-percent)), #ffffff var(--srf-header-blend-percent));;
 }
 
 </style>
