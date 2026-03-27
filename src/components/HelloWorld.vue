@@ -1,6 +1,15 @@
 <script setup>
 import { ref, computed, useTemplateRef, watch, nextTick, onMounted, onUnmounted } from 'vue';
-import heroImage from '../assets/hero.png';
+import githubImage from '../assets/github.png';
+import adidasImage from '../assets/adidas.png';
+import ebayImage from '../assets/ebay.png';
+import paypalImage from '../assets/paypal.png';
+import picassoImage from '../assets/picasso.png';
+import pixabayImage from '../assets/pixabay.png';
+import sqliteImage from '../assets/sqlite.png';
+import youtubeImage from '../assets/youtube.png';
+import dogImage from '../assets/dog.png';
+import vimeoImage from '../assets/vimeo.png';
 import fondoSuave from '../assets/fondo_suave.png';
 
 const scaleImage = ref(false);
@@ -20,6 +29,7 @@ const ratio2 = ref(0);
 const scrollDeltaY = ref(0);
 const size = ref(1);
 let lastScrollY = 0;
+const insideSection = ref(false);
 
 function onWindowScroll() {
   const y = window.scrollY;
@@ -30,22 +40,31 @@ function onWindowScroll() {
   const background2 = document.querySelector('#productos-section');
   if (!background) return;
   if (!background2) return;
-  console.log(ratio.value, y, scrollDeltaY.value, lastScrollY);
-  console.log(ratio2.value, y, scrollDeltaY.value, lastScrollY);
-  if (isScaling.value) {
-    setTimeout(() => {
-      if (scrollDeltaY.value > 0) {
-        size.value -= 0.005;
-        if (size.value < 0.9) {
-          size.value = 0.9;
+  console.log(isScaling.value, isScaling2.value, scrollDeltaY.value);
+  // if (!isScaling2.value && isScaling.value && scrollDeltaY.value < 0) {
+  //   size.value = 1;
+  //   console.log('size', size.value);
+  //   background.style.transform = `scale(${size.value})`;
+  // } else 
+  if (isScaling.value && scrollDeltaY.value > 0) {
+    // if (!insideSection.value) {
+      // const timeout = setTimeout(() => {
+        if (scrollDeltaY.value > 0) {
+          size.value -= 0.005;
+          if (size.value < 0.9) {
+            size.value = 0.9;
+          }
+          console.log(size.value);
+          background.style.transform = `scale(${size.value})`;
+          insideSection.value = false;
         }
-        background.style.transform = `scale(${size.value})`;
-      }
-    }, 100);
-  } 
-  
-  if (isScaling2.value) {
-    setTimeout(() => {
+        // clearTimeout();
+      // }, 100);
+    // }
+    // insideSection.value = true;
+  } else if (isScaling2.value && scrollDeltaY.value < 0) {
+    // if (!insideSection.value) {
+    // const timeout2 = setTimeout(() => {
       if (scrollDeltaY.value < 0) {
         size.value += 0.005;
         if (size.value > 1) {
@@ -54,13 +73,21 @@ function onWindowScroll() {
         background.style.transform = `scale(${size.value})`;
       }
       console.log(size.value);
-    }, 100);
-  } else if (isScaling.value && scrollDeltaY.value < 0) {
-    size.value = 1;
-    background2.style.transform = `scale(${size.value})`;
-  }
+      // clearTimeout();
+      // insideSection.value = false;
+    // }, 100);
+  //} 
+  // insideSection.value = true;
+  } 
 
-  document.body.style.setProperty('--srf-header-blend-percent', `${y / 100 * 2}%`);
+  const percent = y / 100 * 2;
+  if (percent > 100) {
+    percent = 100;
+  }
+  if (percent < 0) {
+    percent = 0;
+  }
+  document.body.style.setProperty('--srf-header-blend-percent', `${percent}%`);
 }
 
 // Referencia para el scroll de los elementos
@@ -73,13 +100,13 @@ const confianzaRef = useTemplateRef('confianzaRef');
 onMounted(() => {
   lastScrollY = window.scrollY;
 
-  const image = document.querySelector('.scale-image');
-  image.style.transform = 'scale(1)';
-  setTimeout(() => {
-    image.classList.add('bg-size-[110%_110%]');
-    image.classList.remove('bg-size-[100%_100%]');
-    scaleImage.value = true;
-  }, 5000);
+  // const image = document.querySelector('.scale-image');
+  // image.style.transform = 'scale(1)';
+  // setTimeout(() => {
+  //   image.classList.add('bg-size-[110%_110%]');
+  //   image.classList.remove('bg-size-[100%_100%]');
+  //   scaleImage.value = true;
+  // }, 5000);
 
   setInterval(() => {
     carouselIndex.value++;
@@ -146,7 +173,7 @@ onMounted(() => {
         // Márgenes negativos arriba y abajo: la "zona válida" es solo la franja central del viewport.
         // -45% arriba y -45% abajo ≈ solo el 10% central (más fino = más cerca del centro).
         // Ajusta los porcentajes: -40%/-40% = franja del 20%, -49%/-49% ≈ línea central.
-        rootMargin: '-45% 0px -45% 0px',
+        rootMargin: '-40% 0px -40% 0px',
         threshold: 0,
       }
     );
@@ -172,7 +199,7 @@ onMounted(() => {
         // Márgenes negativos arriba y abajo: la "zona válida" es solo la franja central del viewport.
         // -45% arriba y -45% abajo ≈ solo el 10% central (más fino = más cerca del centro).
         // Ajusta los porcentajes: -40%/-40% = franja del 20%, -49%/-49% ≈ línea central.
-        rootMargin: '0% 0px 0% 0px',
+        rootMargin: '-90% 0px 0% 0px',
         threshold: 0,
       }
     );
@@ -192,23 +219,23 @@ onUnmounted(() => {
   actividadResizeObs.value = null;
 });
 
-watch(scaleImage, (newVal) => {
-  if (newVal) {
-    const image = document.querySelector('.scale-image');
-    setTimeout(() => {
-      image.classList.add('bg-size-[100%_100%]');
-      image.classList.remove('bg-size-[110%_110%]');
-      scaleImage.value = false;
-    }, 5000);
-  } else {
-    const image = document.querySelector('.scale-image');
-    setTimeout(() => {
-      image.classList.add('bg-size-[110%_110%]');
-      image.classList.remove('bg-size-[100%_100%]');
-      scaleImage.value = true;
-    }, 5000);
-  }
-});
+//watch(scaleImage, (newVal) => {
+//  if (newVal) {
+//    const image = document.querySelector('.scale-image');
+//    setTimeout(() => {
+//      image.classList.add('bg-size-[100%_100%]');
+//      image.classList.remove('bg-size-[110%_110%]');
+//      scaleImage.value = false;
+//    }, 5000);
+//  } else {
+//    const image = document.querySelector('.scale-image');
+//    setTimeout(() => {
+//      image.classList.add('bg-size-[110%_110%]');
+//      image.classList.remove('bg-size-[100%_100%]');
+//      scaleImage.value = true;
+//    }, 5000);
+//  }
+//});
 
 const activityActive = ref('mayorista')
 const testimonialIndex = ref(0);
@@ -219,11 +246,11 @@ const actividadGapPx = 16;
 const ACTIVIDAD_UL_PAD_X = 32;
 
 const actividadSlides = [
-  { label: 'Comercio al por mayor', text: 'de carne y productos cárnicos para profesionales y distribución.' },
-  { label: 'Comercio al por menor', text: 'de carne y productos cárnicos en establecimientos especializados.' },
-  { label: 'Procesado, envasado y conservación', text: 'de carne con máximas garantías de seguridad alimentaria.' },
-  { label: 'Canal HORECA', text: 'suministro fiable al sector hostelero y restauración.' },
-  { label: 'Trazabilidad y calidad', text: 'controles rigurosos y transparencia en toda la cadena de valor.' },
+  { long_text: 'Comercio al por mayor', image: 'https://cdn.pixabay.com/photo/2024/04/23/09/25/ai-generated-8714497_1280.jpg',label: 'Comercio al por mayor', text: 'de carne y productos cárnicos para profesionales y distribución.' },
+  { image: 'https://cdn.pixabay.com/photo/2024/04/23/09/35/ai-generated-8714570_1280.jpg', label: 'Comercio al por menor', text: 'de carne y productos cárnicos en establecimientos especializados.' },
+  { image: 'https://cdn.pixabay.com/photo/2024/04/17/07/00/ai-generated-8701491_1280.png', label: 'Procesado, envasado y conservación', text: 'de carne con máximas garantías de seguridad alimentaria.' },
+  { image: 'https://cdn.pixabay.com/photo/2024/08/04/15/47/ai-generated-8944735_1280.jpg', label: 'Canal HORECA', text: 'suministro fiable al sector hostelero y restauración.' },
+  { image: 'https://cdn.pixabay.com/photo/2024/04/23/09/35/ai-generated-8714567_1280.jpg', label: 'Trazabilidad y calidad', text: 'controles rigurosos y transparencia en toda la cadena de valor.' },
 ];
 
 const actividadFirstIndex = ref(0);
@@ -359,73 +386,73 @@ watch(
 const bares = [
   {
     id: 'bar1',
-    name: 'Bar 1',
+    name: 'Github',
     desc: 'Bar 1 desc',
     color: '#27633E',
-    image: heroImage
+    image: githubImage
   },
   {
     id: 'bar2',
-    name: 'Bar 2',
+    name: 'Adidas',
     desc: 'Bar 2 desc',
     color: '#235937',
-    image: heroImage
+    image: adidasImage
   },
   {
     id: 'bar3',
-    name: 'Bar 3',
+    name: 'Ebay',
     desc: 'Bar 3 desc',
     color: '#2F4730',
-    image: heroImage
+    image: ebayImage
   },
   {
     id: 'bar4',
-    name: 'Bar 4',
+    name: 'Paypal',
     desc: 'Bar 4 desc',
     color: '#2F4730',
-    image: heroImage
+    image: paypalImage
   },
   {
     id: 'bar5',
-    name: 'Bar 5',
+    name: 'Picasso',
     desc: 'Bar 5 desc',
     color: '#2F4730',
-    image: heroImage
+    image: picassoImage
   },
   {
     id: 'bar3',
-    name: 'Bar 6',
+    name: 'Pixabay',
     desc: 'Bar 6 desc',
     color: '#2F4730',
-    image: heroImage
+    image: pixabayImage
   },
   {
     id: 'bar7',
-    name: 'Bar 7',
+    name: 'Sqlite',
     desc: 'Bar 7 desc',
     color: '#2F4730',
-    image: heroImage
+    image: sqliteImage
   },
   {
     id: 'bar8',
-    name: 'Bar 8',
+    name: 'Youtube',
     desc: 'Bar 8 desc',
     color: '#2F4730',
-    image: heroImage
+    image: youtubeImage
   },
   {
     id: 'bar9',
-    name: 'Bar 9',
+    name: 'Dog',
     desc: 'Bar 9 desc',
     color: '#2F4730',
-    image: heroImage
+    image: dogImage
   },
   {
     id: 'bar10',
-    name: 'Bar 10',
+    name: 'Vimeo',
     desc: 'Bar 10 desc',
     color: '#2F4730',
-    image: heroImage
+    image: vimeoImage
   }
 ]
 
@@ -515,18 +542,18 @@ function actividadLiStyle(i) {
       </div>
 
       <!-- video funcionamiento app en vez de imagen -->
-      <div class="bg-top-left bg-no-repeat bg-size-[100%_100%] scale-image bg-[url('https://cdn.pixabay.com/photo/2025/04/08/10/42/landscape-9521261_1280.jpg')] w-4/6 h-[500px] max-h-[500px] mx-auto overflow-hidden">
-        <!-- <img :src="'https://scontent.fsvq5-1.fna.fbcdn.net/v/t39.30808-6/493609194_2692811980917553_3786882476512984374_n.jpg?stp=c120.0.720.720a_dst-jpg_s206x206_tt6&_nc_cat=110&ccb=1-7&_nc_sid=492a5a&_nc_ohc=sXX1EcNj7DsQ7kNvwHzHZQJ&_nc_oc=AdlgE4ynlpsGhH8dAfjgxgKf7iYikb_lQeqlf9frWCaDoi0Q3zvtqIzMjVdQGa-WS5Y&_nc_zt=23&_nc_ht=scontent.fsvq5-1.fna&_nc_gid=iiN17j9rRWGiutrzFzHwTQ&_nc_ss=8&oh=00_AfxErg1dKcANwfUdJXCbnCYy6_-wxku0j2PJPKVcEd7LGQ&oe=69BB74D0'" alt="Hero" class="object-contain w-full scale-image"> -->
+      <div class="rounded-xl bg-top-left bg-no-repeat bg-size-[100%_100%] scale-image  w-4/6 h-[500px] max-h-[500px] mx-auto overflow-hidden">
+        <video muted loop class="scale-image2 w-full h-full" autoplay="true"  src="https://cdn.pixabay.com/video/2021/06/06/76681-559745365_large.mp4">No video</video>
       </div>
     </section>
     <section class="py-16 md:py-10 text-center overflow-hidden">
       <div  class="flex items-center min-h-[120px] mx-auto px-6 gap-10 flex justify-center items-center gap-20 relative max-w-[200vw] w-[200vw]">
-        <ul class="flex items-center max-w-[100vw] flex-wrap gap-10 w-full min-h-[120px] items-center">
-          <li v-for="(bar, i) in bares" :key="bar.id" class="absolute slide-carousel1 w-[60px]"
+        <ul class="flex items-center max-w-[100vw] flex-wrap gap-6 w-full min-h-[120px] items-center">
+          <li v-for="(bar, i) in bares" :key="bar.id" class="absolute slide-carousel1 w-[80px]"
           :style="{ '--left': `calc(${((i) * bares.length)}% + 100%)`, '--left-start': `100%`, '--left-end': `-${(bares.length - i) * 10}%` }"
           >
             <div class="mb-0">
-              <img :src="bar.image" alt="Bar" class="w-24">
+              <img :src="bar.image" alt="Bar" class="w-32">
             </div>
             <div class="text-center text-sm">
               {{ bar.name }}
@@ -534,12 +561,12 @@ function actividadLiStyle(i) {
           </li>
         </ul>
         <ul class="flex items-center max-w-[100vw] flex-wrap gap-10 w-full min-h-[120px] items-center">
-          <li v-for="(bar, i) in bares" :key="bar.id" class="absolute w-[60px]"
+          <li v-for="(bar, i) in bares" :key="bar.id" class="absolute w-[80px]"
           :style="{ '--left': `calc(${((i) * bares.length)}%)`, '--left-end': `calc(-${(bares.length - i) * 10}% - 100%)`, '--left-4': `calc(${((i) * bares.length)}% + 100%)`, '--left-4-end': `calc(-${(bares.length - i) * 10}% )`  }"
           :class="{ 'slide-carousel3': carouselDuration == 0, 'slide-carousel4': carouselDuration >= 1 }"
           >
             <div class="mb-0">
-              <img :src="bar.image" alt="Bar" class="w-24">
+              <img :src="bar.image" alt="Bar" class="w-32">
             </div>
             <div class="text-center text-sm">
               {{ bar.name }}
@@ -549,15 +576,17 @@ function actividadLiStyle(i) {
       </div>
     </section>
     <div class="flex flex-col gap-10 px-10">
-      <section id="bares-section" ref="baresSection" class="min-h-[500px] bg-red-500 sticky top-50">
-        <h2>
-          Nuestros bares
-        </h2>
+      <section id="bares-section" ref="baresSection" class="border-40 border-[#27633E20] relative rounded-xl min-h-[500px] max-h-[600px] bg-cover bg-center bg-no-repeat overflow-hidden bg-transparent sticky top-50">
+        <img src="https://cdn.pixabay.com/photo/2023/02/08/11/26/ai-generated-7776342_1280.jpg" alt="" class="w-full h-full object-cover">
+        <div class="absolute border-20 border-[#27633E40]  w-auto h-[250px] max-h-[350px] bottom-[15%] right-10 rounded-xl overflow-hidden backdrop-blur-sm">
+          <video muted loop class="w-full h-full object-cover" autoplay="true"  src="https://cdn.pixabay.com/video/2017/08/29/11628-231581034_large.mp4">No video</video>
+        </div>
       </section>
-      <section id="productos-section" ref="productosSection" class="min-h-[500px] bg-blue-500 z-10">
-        <h2>
-          Nuestros productos
-        </h2>
+      <section id="productos-section" ref="productosSection" class="border-40 border-[#27633E20] rounded-xl min-h-[500px] max-h-[600px] bg-cover bg-center bg-no-repeat overflow-hidden bg-transparent sticky top-50">
+        <img src="https://cdn.pixabay.com/photo/2023/02/08/11/26/ai-generated-7776339_1280.jpg" alt="" class="w-full h-full object-cover">
+        <div class="absolute border-20 border-[#27633E40]  w-auto h-[250px] max-h-[250px] bottom-[15%] right-10 rounded-xl overflow-hidden backdrop-blur-sm">
+          <video muted loop class="w-full h-full object-cover" autoplay="true"  src="https://cdn.pixabay.com/video/2017/08/29/11625-231571945_large.mp4">No video</video>
+        </div>
       </section>
     </div>
 
@@ -641,8 +670,19 @@ function actividadLiStyle(i) {
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x-icon lucide-x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                 </button>
-                <strong class="text-[#1a1a2e]">{{ slide.label }}</strong>
-                <span class="block mt-2 text-center">{{ slide.text }}</span>
+                <div v-if="actividadExtendedIndex !== i" class="flex flex-col items-center justify-end gap-10 flex-grow">
+                  <div class="flex flex-col items-start justify-start gap-4 w-4/6 absolute top-10 left-10">
+                    <strong class="text-[#1a1a2e] text-2xl font-bold">{{ slide.label }}</strong>
+                  </div>
+                  <img :src="slide.image" alt="Actividad" class="rounded-xl w-4/6 h-auto object-cover">
+                </div>
+                <div v-else class="flex items-center justify-end gap-20 flex-grow">
+                  <div class="h-full flex flex-col items-start justify-between">
+                    <strong class="text-[#1a1a2e] text-2xl font-bold">{{ slide.label }}</strong>
+                    <span class="block self-end mb-10">{{ slide.text }}</span>
+                  </div>
+                  <img :src="slide.image" alt="Actividad" class="rounded-xl w-auto h-[200px] object-cover">
+                </div>
               </li>
             </ul>
           </div>
@@ -813,35 +853,35 @@ function actividadLiStyle(i) {
 
     <!-- Footer -->
     <footer class="text-gray-400">
-      <div class="bg-black min-h-[600px] relative z-10">
-        <p class="text-sm font-semibold text-white mb-2 text-center">Industrias Cárnicas José Cabo, S.L.</p>
-        <p class="text-sm mb-6 text-center">Comercio al por mayor y menor de carne y productos cárnicos · Procesado, envasado y conservación de carne</p>
+      <div class="bg-black min-h-[600px] relative z-10 flex flex-col justify-between items-center">
+        <p class=" font-semibold text-white mb-2 text-center">Industrias Cárnicas José Cabo, S.L.</p>
+        <p class=" mb-6 text-center">Comercio al por mayor y menor de carne y productos cárnicos · Procesado, envasado y conservación de carne</p>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 text-center md:text-left">
           <div>
-            <p class="text-white font-medium text-sm mb-2">Dirección</p>
-            <p class="text-sm">C/ Vía Salaria, 24</p>
-            <p class="text-sm">P.I. Fuentequintillo</p>
-            <p class="text-sm">41700 Dos Hermanas</p>
+            <p class="text-white font-medium  mb-2">Dirección</p>
+            <p class="">C/ Vía Salaria, 24</p>
+            <p class="">P.I. Fuentequintillo</p>
+            <p class="">41700 Dos Hermanas</p>
           </div>
           <div>
-            <p class="text-white font-medium text-sm mb-2">Contacto</p>
-            <p class="text-sm"><a href="tel:+34955690933" class="text-gray-400 no-underline hover:text-white">955 690 933</a></p>
-            <p class="text-sm"><a href="mailto:contacto@carnesjosecabo.es" class="text-gray-400 no-underline hover:text-white">contacto@carnesjosecabo.es</a></p>
+            <p class="text-white font-medium  mb-2">Contacto</p>
+            <p class=""><a href="tel:+34955690933" class="text-gray-400 no-underline hover:text-white">955 690 933</a></p>
+            <p class=""><a href="mailto:contacto@carnesjosecabo.es" class="text-gray-400 no-underline hover:text-white">contacto@carnesjosecabo.es</a></p>
           </div>
           <div>
-            <p class="text-white font-medium text-sm mb-2">Web</p>
-            <p class="text-sm"><a href="http://www.carnesjosecabo.es/" target="_blank" rel="noopener noreferrer" class="text-gray-400 no-underline hover:text-white">www.carnesjosecabo.es</a></p>
+            <p class="text-white font-medium  mb-2">Web</p>
+            <p><a href="http://www.carnesjosecabo.es/" target="_blank" rel="noopener noreferrer" class="text-gray-400 no-underline hover:text-white">www.carnesjosecabo.es</a></p>
           </div>
           <div class="flex flex-col justify-start items-center md:items-start">
-            <p class="text-white font-medium text-sm mb-2">Enlaces</p>
+            <p class="text-white font-medium  mb-2">Enlaces</p>
             <div class="flex flex-wrap justify-center md:justify-start gap-4">
-              <a href="#actividad" class="text-gray-400 no-underline text-sm hover:text-white">Actividad</a>
-              <a href="#servicios" class="text-gray-400 no-underline text-sm hover:text-white">Servicios</a>
-              <a href="#contacto" class="text-gray-400 no-underline text-sm hover:text-white">Contacto</a>
+              <a href="#actividad" class="text-gray-400 no-underline  hover:text-white">Actividad</a>
+              <a href="#servicios" class="text-gray-400 no-underline  hover:text-white">Servicios</a>
+              <a href="#contacto" class="text-gray-400 no-underline  hover:text-white">Contacto</a>
             </div>
           </div>
         </div>
-        <p class="text-xs m-0 opacity-80 text-center">© Industrias Cárnicas José Cabo, S.L. Todos los derechos reservados.</p>
+        <p class="m-0 opacity-80 text-center">© Industrias Cárnicas José Cabo, S.L. Todos los derechos reservados.</p>
       </div>
       <div :style="{ backgroundImage: `url(${fondoSuave})` }" class="bg-cover bg-center bg-no-repeat sticky z-0 h-[600px] bottom-0 left-0 right-0 flex items-end">
         <div class="text-[320px] absolute bottom-0 right-0 h-4/5">
@@ -856,6 +896,19 @@ function actividadLiStyle(i) {
 <style scoped>
 .scale-image {
   transition: background-size 0.8s ease-in-out;
+}
+
+.scale-image2 {
+   animation: video 15s ease-in-out infinite;
+}
+
+@keyframes video {
+  0% {
+    transform: scale(1, 1);
+  }
+  100% {
+    transform: scale(1.1, 1.1);
+  }
 }
 
 @keyframes carousel1 {
